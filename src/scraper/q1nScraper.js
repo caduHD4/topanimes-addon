@@ -2,6 +2,7 @@ const cheerio = require("cheerio");
 const http = require("../utils/http");
 const { TTLCache } = require("../utils/cache");
 const { toAnimeId, toEpisodeId } = require("../utils/ids");
+const { parseTapEpisode, tapResolver } = require("./tapResolver");
 
 const BASE_URL = process.env.TOPANIMES_BASE_URL || "https://topanimes.net";
 const DEFAULT_RELEASE_DATE = "2026-04-06";
@@ -520,6 +521,32 @@ class Q1NScraper {
 
   async getPlayerCandidates(episodePageUrl) {
     const response = await http.get(episodePageUrl);
+    const finalPageUrl = (response.request && response.request.res && response.request.res.responseUrl) || episodePageUrl;
+
+    // Player atual do site (botões .tap-open + protetor com timer do servidor).
+    const tap = parseTapEpisode(response.data, finalPageUrl);
+    if (tap && tap.servers.length > 0) {
+      const resolved = await Promise.all(tap.servers.map(async (server) => {
+        try {
+          const embed = await tapResolver.resolve(tap, server, finalPageUrl);
+          return embed ? { name: server.name.toLowerCase(), url: embed } : null;
+        } catch (error) {
+          if (process.env.TOPANIMES_DEBUG_STREAMS === "1") {
+            console.log("[tap] servidor falhou", { server: server.name, message: error.message });
+          }
+          return null;
+        }
+      }));
+      // Servidores cujos streams tocam fora do navegador vêm primeiro.
+      const preference = ["vidstreaming", "ruplay", "zuplay", "aniplay"];
+      const rank = (player) => {
+        const index = preference.indexOf(player.name);
+        return index === -1 ? preference.length : index;
+      };
+      return resolved.filter(Boolean).sort((a, b) => rank(a) - rank(b));
+    }
+
+    // Layout antigo do DooPlay.
     const $ = cheerio.load(response.data);
     const players = [];
 

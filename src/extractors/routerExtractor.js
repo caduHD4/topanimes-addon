@@ -5,6 +5,7 @@ const { extractStreamWish } = require("./streamWishExtractor");
 const { extractFileMoon } = require("./fileMoonExtractor");
 const { extractMixDrop } = require("./mixDropExtractor");
 const { extractUniversal } = require("./universalExtractor");
+const { extractBooonceivu } = require("./booonceivuExtractor");
 
 const DEBUG_STREAMS = process.env.TOPANIMES_DEBUG_STREAMS === "1";
 
@@ -41,6 +42,13 @@ async function resolvePlayerStreams(player) {
 
       debugLog("resolver success (blogger direct)", { count: direct.length });
       return direct;
+    }
+
+    // Embeds *.booonceivu.shop (Zuplay/Vidstreaming do player TAP): exigem Referer do site.
+    if (/booonceivu\./i.test(url)) {
+      const result = await extractBooonceivu(url, player.name);
+      debugLog("resolver success (booonceivu)", { count: result.length });
+      return result;
     }
 
     if (name.includes("zuplay") || url.includes("alibabacdn")) {
