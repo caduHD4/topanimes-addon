@@ -254,6 +254,13 @@ class TapResolver {
       }
     }
     if (!waitPage) {
+      const title = (protector.text.match(/<title>([^<]*)/i) || [])[1] || "";
+      debugLog("protetor sem bridge", {
+        status: protector.status,
+        finalUrl: protector.url,
+        title,
+        snippet: protector.text.replace(/\s+/g, " ").slice(0, 400)
+      });
       throw new Error("formato do protetor mudou (sem bridge/token)");
     }
 
